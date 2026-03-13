@@ -1,0 +1,2 @@
+# No external dependencies needed - uses Python standard library
+# smtplib and email.mime are built-in

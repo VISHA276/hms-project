@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mini HMS</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 24px; background: #fafafa; }
+      h1 { margin: 0 0 12px; }
+      .row { display: flex; gap: 16px; flex-wrap: wrap; }
+      .card { background: white; border: 1px solid #ddd; border-radius: 10px; padding: 16px; min-width: 280px; flex: 1; }
+      label { display:block; font-size: 12px; margin-top: 10px; color: #444; }
+      input, select, button { width: 100%; padding: 10px; margin-top: 6px; border: 1px solid #ccc; border-radius: 8px; }
+      button { cursor: pointer; border: none; background: #1f6feb; color: white; font-weight: 600; }
+      button.secondary { background: #555; }
+      pre { background:#0b1020; color:#d6e7ff; padding:12px; border-radius:10px; overflow:auto; }
+      small { color:#666; }
+      .ok { color: #0a7a2f; font-weight: 600; }
+      .err { color: #b00020; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <h1>Mini HMS</h1>
+    <small>
+      <code id="base"></code> • UI path: <code>/ui/</code>
+    </small>
+
+    <div class="row" style="margin-top:16px;">
+      <div class="card">
+        <h3>Signup</h3>
+        <label>Username</label><input id="su_username" placeholder="john_doe" />
+        <label>Name</label><input id="su_name" placeholder="John Doe" />
+        <label>Email</label><input id="su_email" placeholder="john@example.com" />
+        <label>Role</label>
+        <select id="su_role">
+          <option value="patient">Patient</option>
+          <option value="doctor">Doctor</option>
+        </select>
+        <label>Password</label><input id="su_password" type="password" placeholder="min 8 chars" />
+        <button onclick="signup()">Create account</button>
+      </div>
+
+      <div class="card">
+        <h3>Login / Logout</h3>
+        <label>Username</label><input id="li_username" placeholder="john_doe" />
+        <label>Password</label><input id="li_password" type="password" placeholder="password" />
+        <button onclick="login()">Login (session)</button>
+        <div style="height:10px;"></div>
+        <button class="secondary" onclick="logout()">Logout</button>
+        <div style="margin-top:10px;">
+          <span>Status: </span><span id="auth_status">unknown</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Doctors</h3>
+        <button onclick="listDoctors()">List Doctors</button>
+        <label>Doctor ID (for slots)</label><input id="doctor_id" placeholder="e.g. 1" />
+        <button class="secondary" onclick="listSlots()">List Available Slots</button>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:16px;">
+      <div class="card">
+        <h3>Doctor: Create Availability</h3>
+        <small>Login as a doctor first.</small>
+        <label>Date</label><input id="av_date" placeholder="2026-03-12" />
+        <label>Start time</label><input id="av_start" placeholder="09:00:00" />
+        <label>End time</label><input id="av_end" placeholder="10:00:00" />
+        <button onclick="createAvailability()">Create Slot</button>
+      </div>
+
+      <div class="card">
+        <h3>Patient: Book Slot</h3>
+        <small>Login as a patient first.</small>
+        <label>Availability Slot ID</label><input id="book_slot_id" placeholder="e.g. 1" />
+        <button onclick="book()">Book Appointment</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h3>Output</h3>
+      <div id="msg"></div>
+      <pre id="out">{}</pre>
+    </div>
+
+    <script>
+      const API_BASE = window.location.origin; // same host/port as Django
+      document.getElementById("base").textContent = API_BASE;
+
+      // Get CSRF token from cookies
+      function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+          const cookies = document.cookie.split(';');
+          for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+              cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+              break;
+            }
+          }
+        }
+        return cookieValue;
+      }
+
+      function show(ok, text, data) {
+        const msg = document.getElementById("msg");
+        msg.innerHTML = `<p class="${ok ? "ok" : "err"}">${text}</p>`;
+        document.getElementById("out").textContent = JSON.stringify(data ?? {}, null, 2);
+      }
+
+      async function api(path, method="GET", body=null) {
+        const opts = {
+          method,
+          headers: { "Content-Type": "application/json" },
+          credentials: "include" // IMPORTANT for session cookies
+        };
+        // Add CSRF token for POST/PUT/DELETE requests
+        if (method !== "GET") {
+          const csrftoken = getCookie('csrftoken');
+          if (csrftoken) {
+            opts.headers['X-CSRFToken'] = csrftoken;
+          }
+        }
+        if (body) opts.body = JSON.stringify(body);
+        const res = await fetch(API_BASE + path, opts);
+        const text = await res.text();
+        let json = null;
+        try { json = text ? JSON.parse(text) : null; } catch { json = { raw: text }; }
+        return { res, json };
+      }
+
+      async function signup() {
+        const body = {
+          username: document.getElementById("su_username").value,
+          name: document.getElementById("su_name").value,
+          email: document.getElementById("su_email").value,
+          role: document.getElementById("su_role").value,
+          password: document.getElementById("su_password").value,
+        };
+        const { res, json } = await api("/api/auth/signup/", "POST", body);
+        show(res.ok, `Signup: HTTP ${res.status}`, json);
+      }
+
+      async function login() {
+        const body = {
+          username: document.getElementById("li_username").value,
+          password: document.getElementById("li_password").value,
+        };
+        const { res, json } = await api("/api/auth/login/", "POST", body);
+        document.getElementById("auth_status").textContent = res.ok ? "logged in" : "login failed";
+        show(res.ok, `Login: HTTP ${res.status}`, json);
+      }
+
+      async function logout() {
+        const { res, json } = await api("/api/auth/logout/", "POST");
+        document.getElementById("auth_status").textContent = "logged out";
+        show(res.ok, `Logout: HTTP ${res.status}`, json);
+      }
+
+      async function listDoctors() {
+        const { res, json } = await api("/api/doctors/", "GET");
+        show(res.ok, `Doctors: HTTP ${res.status}`, json);
+      }
+
+      async function listSlots() {
+        const doctorId = document.getElementById("doctor_id").value;
+        const { res, json } = await api(`/api/availabilities/list_available_for_doctor/?doctor_id=${encodeURIComponent(doctorId)}`, "GET");
+        show(res.ok, `Slots: HTTP ${res.status}`, json);
+      }
+
+      async function createAvailability() {
+        const body = {
+          date: document.getElementById("av_date").value,
+          start_time: document.getElementById("av_start").value,
+          end_time: document.getElementById("av_end").value,
+        };
+        const { res, json } = await api("/api/availabilities/", "POST", body);
+        show(res.ok, `Create availability: HTTP ${res.status}`, json);
+      }
+
+      async function book() {
+        const slotId = document.getElementById("book_slot_id").value;
+        const { res, json } = await api("/api/bookings/", "POST", { availability_slot: Number(slotId) });
+        show(res.ok, `Booking: HTTP ${res.status}`, json);
+      }
+    </script>
+  </body>
+</html>
+

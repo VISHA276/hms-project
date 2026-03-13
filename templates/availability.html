@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block title %}Availability - Mini HMS{% endblock %}
+{% block content %}
+<h1>Doctor Availability</h1>
+<small class="text-muted">(login as doctor first)</small>
+<form id="avail-form" class="mt-3">
+  <div class="mb-3">
+    <label class="form-label">Date</label>
+    <input class="form-control" id="av_date" placeholder="2026-03-12" />
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Start time</label>
+    <input class="form-control" id="av_start" placeholder="09:00:00" />
+  </div>
+  <div class="mb-3">
+    <label class="form-label">End time</label>
+    <input class="form-control" id="av_end" placeholder="10:00:00" />
+  </div>
+  <button type="button" class="btn btn-primary" onclick="createAvailability()">Create Slot</button>
+</form>
+<div class="mt-3" id="avail-msg"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const API_BASE = window.location.origin;
+async function api(path, method="GET", body=null) {
+  const opts={method,headers:{"Content-Type":"application/json"},credentials:"include"};
+  if(body) opts.body = JSON.stringify(body);
+  const res=await fetch(API_BASE+path,opts);
+  const text=await res.text(); let json=null; try{json=text?JSON.parse(text):null;}catch{json={raw:text}};
+  return {res,json};
+}
+async function createAvailability(){
+  const body={date:document.getElementById("av_date").value,start_time:document.getElementById("av_start").value,end_time:document.getElementById("av_end").value};
+  const {res,json}=await api("/api/availabilities/","POST",body);
+  document.getElementById("avail-msg").innerHTML=`<p class='${res.ok?"text-success":"text-danger"}'>HTTP ${res.status}</p><pre>${JSON.stringify(json,null,2)}</pre>`;
+}
+</script>
+{% endblock %}

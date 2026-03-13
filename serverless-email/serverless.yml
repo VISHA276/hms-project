@@ -1,0 +1,24 @@
+service: hms-email-service
+
+provider:
+  name: aws
+  runtime: python3.13
+  region: us-east-1
+  environment:
+    SMTP_HOST: ${env:SMTP_HOST}
+    SMTP_PORT: ${env:SMTP_PORT}
+    SMTP_USER: ${env:SMTP_USER}
+    SMTP_PASSWORD: ${env:SMTP_PASSWORD}
+    FROM_EMAIL: ${env:FROM_EMAIL}
+
+functions:
+  email:
+    handler: handler.email_handler
+    events:
+      - http:
+          path: email
+          method: post
+
+plugins:
+  - serverless-offline
+

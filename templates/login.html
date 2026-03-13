@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Login - Mini HMS{% endblock %}
+{% block content %}
+<h1>Login / Logout</h1>
+<form id="login-form">
+  <div class="mb-3">
+    <label class="form-label">Username</label>
+    <input class="form-control" id="li_username" placeholder="john_doe" />
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Password</label>
+    <input type="password" class="form-control" id="li_password" placeholder="password" />
+  </div>
+  <button type="button" class="btn btn-primary" onclick="login()">Login</button>
+  <button type="button" class="btn btn-secondary ms-2" onclick="logout()">Logout</button>
+</form>
+<p class="mt-2">Status: <span id="auth_status">unknown</span></p>
+<div class="mt-3" id="login-msg"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const API_BASE = window.location.origin;
+async function api(path, method="GET", body=null) {
+  const opts={method,headers:{"Content-Type":"application/json"},credentials:"include"};
+  if(body) opts.body = JSON.stringify(body);
+  const res=await fetch(API_BASE+path,opts);
+  const text=await res.text(); let json=null; try{json=text?JSON.parse(text):null;}catch{json={raw:text}};
+  return {res,json};
+}
+async function login(){
+  const body={username:document.getElementById("li_username").value,password:document.getElementById("li_password").value};
+  const {res,json}=await api("/api/auth/login/","POST",body);
+  document.getElementById("auth_status").textContent=res.ok?"logged in":"login failed";
+  document.getElementById("login-msg").innerHTML=`<p class='${res.ok?"text-success":"text-danger"}'>HTTP ${res.status}</p><pre>${JSON.stringify(json,null,2)}</pre>`;
+}
+async function logout(){
+  const {res,json}=await api("/api/auth/logout/","POST");
+  document.getElementById("auth_status").textContent="logged out";
+  document.getElementById("login-msg").innerHTML=`<p class='${res.ok?"text-success":"text-danger"}'>HTTP ${res.status}</p>`;
+}
+</script>
+{% endblock %}

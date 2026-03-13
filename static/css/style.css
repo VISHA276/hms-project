@@ -1,0 +1,15 @@
+body {
+    background: #f8f9fa;
+}
+.card {
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+.navbar-brand {
+    font-weight: 700;
+    color: #1f6feb !important;
+}
+.btn-primary {
+    background-color: #1f6feb;
+    border-color: #1f6feb;
+}
